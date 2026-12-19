@@ -1,13 +1,59 @@
-## Tic Tac Toe – Full‑Stack App with Gen AI Opponent
+<h1 align="center">Tic Tac Toe · Gen AI Opponent</h1>
 
-This repository contains a **full‑stack Tic Tac Toe application**:
+<p align="center">
+  A full-stack Tic Tac Toe app: play a friend or an AI powered by Google Gemini, keep score across matchups, and pick up where you left off.
+</p>
 
-- **Backend**: FastAPI + MongoDB (Beanie ODM), AI service (Google Gemini).
-- **Frontend**: React TypeScript + Vite, Redux Toolkit + RTK Query.
+<p align="center">
+  <img src="docs/screenshots/game.jpg" alt="Game in progress against the AI agent" width="85%">
+</p>
 
-The AI plays as one of the players and uses a Gen AI model (Gemini) to suggest moves, which are then validated on the backend.
+- **Backend**: FastAPI + MongoDB (Beanie ODM), JWT auth, rate limiting, AI service (Google Gemini).
+- **Frontend**: React + TypeScript + Vite, MUI, Redux Toolkit + RTK Query.
 
-Full Design & Documentation here: [👉🏼 TicTacToe Design](https://docs.google.com/document/d/1plBt65QlLYHsZwre_-W8Gcip-vBukbO7hpHlLCRDtuQ/edit?usp=sharing)
+The AI plays as one of the players and uses a Gen AI model (Gemini) to suggest moves, which are then validated on the backend. If the model is slow or returns something invalid, a deterministic local algorithm takes over, so the game never stalls.
+
+Full design & documentation: [👉🏼 TicTacToe Design](https://docs.google.com/document/d/1plBt65QlLYHsZwre_-W8Gcip-vBukbO7hpHlLCRDtuQ/edit?usp=sharing)
+
+## Features
+
+- **Two modes**: Player vs AI and Player vs Player.
+- **Matchups**: a series of games between the same two players, with a running score.
+- **Who starts?** Choose X, O, or roll the dice.
+- **Resume game**: continue the last game in progress.
+- **Matchups list**: browse past matchups and reload any of them.
+- **Accounts**: register / log in with email and password (JWT).
+- **Rules page** explaining the game and both modes.
+
+## Screenshots
+
+| Log in | Home |
+| --- | --- |
+| ![Login and register](docs/screenshots/login.jpg) | ![Home menu](docs/screenshots/home.jpg) |
+| **New matchup** | **Game over** |
+| ![New matchup setup](docs/screenshots/new-matchup.jpg) | ![AI agent wins with the winning line highlighted](docs/screenshots/game-over.jpg) |
+| **Matchups list** | **Rules** |
+| ![Matchups list](docs/screenshots/matchups.jpg) | ![Rules page](docs/screenshots/rules.jpg) |
+
+## Project structure
+
+```
+backend/
+  app.py              FastAPI app factory, CORS, routers
+  src/api/            Routes: auth, games, matchups, health
+  src/services/       GameService, AIService (Gemini)
+  src/dal/            Data access (Beanie documents)
+  src/models/         Pydantic / Beanie models
+  src/security/       JWT + password hashing
+  src/utils/          Game logic, AI fallback, rate limiting, logging
+  tests/              pytest suite
+frontend/
+  src/pages/          Login, Home, Game, Matchups list, Rules
+  src/components/     auth/, game/ (board, cells, player panels), general/
+  src/api/            RTK Query endpoints
+  src/store/          Redux slices
+  src/utils/          Mappers + game helpers (with Vitest tests)
+```
 
 ---
 
@@ -43,7 +89,7 @@ source venv/bin/activate
 venv\Scripts\activate
 ```
 
-#### 2.2.2. Install backend dependencies
+#### 1.2.2. Install backend dependencies
 
 ```bash
 pip install -r requirements.txt
@@ -102,9 +148,9 @@ npm install
 
 #### 1.3.1. Frontend environment variables
 
-The frontend has a **default API URL** (`http://localhost:8000/api`) in case you did not created an `.env` file
+The frontend has a **default API URL** (`http://localhost:8000/api`) in case you did not create an `.env` file
 
-***No secrets are currently used in the frontend.**
+**No secrets are currently used in the frontend.**
 
 If you need to override the API URL (e.g., for a different backend port or remote server), create `frontend/.env`:
 
@@ -133,6 +179,20 @@ By default Vite runs at:
    - **In IDE**: Copy `http://localhost:5173` and paste it into your browser.
 
 Login / register, create a matchup, and start playing against a friend or the AI.
+
+> Without a `GEMINI_API_KEY` the app still works: the AI opponent uses the local fallback algorithm.
+
+---
+
+### 1.5. Running the tests
+
+```bash
+# Backend (from backend/, venv active). Tests need a JWT secret; any value works.
+JWT_SECRET_KEY=test pytest
+
+# Frontend (from frontend/)
+npm test
+```
 
 ---
 
@@ -165,8 +225,8 @@ Although Gemini is a free‑form model, we **constrain its response**:
 
 - We ask it to return **only an integer index between 0 and 8**, with no surrounding text.
 - In practice, the backend:
-  - Validate the response.
-  - Then Validates that:
+  - Parses the response.
+  - Then validates that:
     - It’s in the range `[0, 8]`.
     - The cell is actually empty on the board (`board[index] == 0`).
 
@@ -182,7 +242,7 @@ Flow:
 2. `AIService.get_next_move(...)`:
    - Builds the full prompt with rules + board state.
    - Sends request to Gemini via `google.genai`.
-   - Parses & Validate the response
+   - Parses & validates the response
    - Returns the chosen `cell_index` or raises `AIServiceError`.
 
 3. Back in `GameService.ai_move(...)`:
